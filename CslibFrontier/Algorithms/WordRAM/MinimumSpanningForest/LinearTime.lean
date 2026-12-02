@@ -9,7 +9,6 @@ module
 
 public import CslibFrontier.Algorithms.Lean.Query.MinimumSpanningForest.DecisionTree.Canonical
 public import CslibFrontier.Algorithms.WordRAM.MinimumSpanningForest.OptimalMSF.Driver
-import CslibFrontier.Algorithms.Lean.Query.MinimumSpanningForest.DecisionTree.Basic
 import CslibFrontier.Algorithms.Lean.Query.MinimumSpanningForest.Linear
 
 /-!
@@ -20,10 +19,10 @@ connected Minimum Spanning Tree (`O(m + 1)`) composition toward #8624, combining
 
 1. The linear comparison-tree complexity bound `T*(m, n) = O(m)` (Theorem 4.1 of
    [KhannaPuttermanSong2026]), lifted to canonical bitmask optimal depth `optDepthMN` via
-   `optDepth_le_of_freeM` and `exists_endsOfMask_eq_optDepthMN`.
-2. The Pettie–Ramachandran deterministic Word-RAM driver (`optimalMSF_wordRAM_spec` and
-   `optimalMSF_simpleGraph_isMST_spec`, corresponding to Theorem 5.8 of [PettieRamachandran2002] and
-   Theorem 2.6 of [KhannaPuttermanSong2026]).
+   `optDepthMN_le_of_freeM`.
+2. The Pettie–Ramachandran deterministic Word-RAM driver (`optimalMSF_wordRAM_spec`, with
+   `isMST_toSimpleGraph_of_isMinSpanningForest` for the simple-graph specialization, corresponding
+   to Theorem 5.8 of [PettieRamachandran2002] and Theorem 2.6 of [KhannaPuttermanSong2026]).
 
 As in the OptimalMSF driver, the execution model is a single fixed, width-blind
 (`¬prog.ReadsWidth`), random-free (`prog.IsRandFree`) standard-basis Word-RAM program
@@ -75,15 +74,14 @@ open Cslib.Query.MinimumSpanningForest
 theorem exists_optDepthMN_le_linear :
     ∃ C : ℕ, ∀ m n : ℕ, optDepthMN m n ≤ C * m := by
   obtain ⟨C, hC⟩ := Cslib.Query.exists_msf_program_countQueries_le
-  refine ⟨C, fun m n => ?_⟩
-  obtain ⟨mask, _, hlen, heq⟩ := exists_endsOfMask_eq_optDepthMN m n
-  rw [← heq]
-  obtain ⟨p, hp⟩ := hC (endsOfMask n mask) Finset.univ
-  refine (optDepth_le_of_freeM (endsOfMask n mask) p (C * (maskEdgePairs n mask).length)
-    (fun π => (hp (π : Fin _ → Fin _) π.injective).1)
-    (fun π => ?_)).trans (Nat.mul_le_mul_left C hlen)
-  have hq := (hp (π : Fin _ → Fin _) π.injective).2
-  simpa only [Finset.card_univ, Fintype.card_fin] using hq
+  refine ⟨C, fun m n => optDepthMN_le_of_freeM m n (C * ·)
+    (fun _ _ h => Nat.mul_le_mul_left C h)
+    (fun ends => Classical.choose (hC ends Finset.univ))
+    (fun ends _ π => (Classical.choose_spec (hC ends Finset.univ)
+      (π : Fin _ → Fin _) π.injective).1)
+    (fun ends _ π => ?_)⟩
+  simpa only [Finset.card_univ, Fintype.card_fin] using
+    (Classical.choose_spec (hC ends Finset.univ) (π : Fin _ → Fin _) π.injective).2
 
 /-- **Word-sized natural-weight `O(m + n + 1)` Word-RAM Minimum Spanning Forest** (combining
 `exists_optDepthMN_le_linear` from [KhannaPuttermanSong2026] Theorem 4.1 with
@@ -168,8 +166,9 @@ theorem linearMSF_connected_multigraph_wordRAM_spec :
       rw [← Nat.mul_assoc, Nat.mul_comm C 2]
 
 /-- **Word-sized natural-weight `O(m + 1)` Word-RAM Minimum Spanning Tree on connected simple
-graphs** (word-sized natural-weight realization combining `exists_optDepthMN_le_linear` with
-`optimalMSF_simpleGraph_isMST_spec` toward #8624, without an opaque-key comparison-only interface):
+graphs** (specializing `linearMSF_connected_multigraph_wordRAM_spec` via
+`isMST_toSimpleGraph_of_isMinSpanningForest` toward #8624, without an opaque-key comparison-only
+interface):
 on connected `G : SimpleGraph (Fin n)` with `m = G.edgeFinset.card` edges and word-representable
 natural weights `wt : Sym2 (Fin n) → ℕ` (allowing ties), for every word width `w : ℕ` satisfying
 `Fits w (optimalMSFWordBound n m)` (logarithmic sufficient width, with any larger width allowed)
@@ -189,19 +188,14 @@ theorem linearMSF_simpleGraph_isMST_spec :
           IsMinSpanningForest (graphEdges G wt) msfEs ∧
           G.IsMST wt (toSimpleGraph msfEs) ∧
           steps ≤ C * (G.edgeFinset.card + 1) := by
-  obtain ⟨C₁, hdepth⟩ := exists_optDepthMN_le_linear
-  obtain ⟨r, C₀, prog, hnw, hrf, hspec⟩ := optimalMSF_simpleGraph_isMST_spec
-  refine ⟨r, C₀ * (C₁ + 1), prog, hnw, hrf, fun n G _ wt w hconn hw_fit hfit => ?_⟩
-  obtain ⟨steps, msfEs, hex, hmsf, hmst, hst⟩ := hspec n G wt w hconn hw_fit hfit
-  refine ⟨steps, msfEs, hex, hmsf, hmst, hst.trans ?_⟩
-  have hlin : optDepthMN G.edgeFinset.card n + 1 ≤ (C₁ + 1) * (G.edgeFinset.card + 1) := by
-    have hd := hdepth G.edgeFinset.card n
-    have hle : C₁ * G.edgeFinset.card ≤ C₁ * (G.edgeFinset.card + 1) :=
-      Nat.mul_le_mul_left C₁ (Nat.le_succ _)
-    have hmul : (C₁ + 1) * (G.edgeFinset.card + 1) =
-        C₁ * (G.edgeFinset.card + 1) + (G.edgeFinset.card + 1) := Nat.succ_mul C₁ _
-    omega
-  rw [Nat.mul_assoc]
-  exact Nat.mul_le_mul_left C₀ hlin
+  obtain ⟨r, C, prog, hnw, hrf, hspec⟩ := linearMSF_connected_multigraph_wordRAM_spec
+  refine ⟨r, C, prog, hnw, hrf, fun n G _ wt w hconn hw_fit hfit => ?_⟩
+  have hconn' : (toSimpleGraph (graphEdges G wt)).Connected := by
+    rwa [toSimpleGraph_graphEdges]
+  have hfit' : Fits w (optimalMSFWordBound n (graphEdges G wt).length) := by
+    rwa [length_graphEdges]
+  obtain ⟨steps, msfEs, hex, hmsf, _, hst⟩ := hspec n (graphEdges G wt) w hconn' hw_fit hfit'
+  rw [length_graphEdges] at hst
+  exact ⟨steps, msfEs, hex, hmsf, isMST_toSimpleGraph_of_isMinSpanningForest hconn hmsf, hst⟩
 
 end Cslib.Algorithms.WordRAM.MinimumSpanningForest

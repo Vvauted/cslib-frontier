@@ -18,12 +18,11 @@ Exercises the word-sized natural-weight Word-RAM endpoints (weighted edge inputs
 fitting `24`-bit words toward #8624, rather than an opaque-key comparison-only interface) of
 `CslibFrontier.Algorithms.WordRAM.MinimumSpanningForest.LinearTime`:
 
-1. `exists_optDepthMN_le_linear` instantiated on `(m, n) = (6, 4)`.
-2. `linearMSF_wordRAM_spec` on a disconnected multigraph (`n = 4`, `m = 4`) with self-loops,
+1. `linearMSF_wordRAM_spec` on a disconnected multigraph (`n = 4`, `m = 4`) with self-loops,
    parallel heavier edge, and isolated vertex (`O(m + n + 1)`).
-3. `linearMSF_connected_multigraph_wordRAM_spec` on a connected multigraph (`n = 3`, `m = 5`) with
+2. `linearMSF_connected_multigraph_wordRAM_spec` on a connected multigraph (`n = 3`, `m = 5`) with
    self-loop, parallel heavier edge, and cycle (`O(m + 1)` and `SimpleGraph.IsTree`).
-4. `linearMSF_simpleGraph_isMST_spec` on connected `K₃` with tied natural edge weights, certifying
+3. `linearMSF_simpleGraph_isMST_spec` on connected `K₃` with tied natural edge weights, certifying
    both `IsMinSpanningForest` and `SimpleGraph.IsMST` in `O(m + 1)` instructions.
 -/
 
@@ -34,7 +33,6 @@ namespace CslibFrontierTests.Algorithms.WordRAM.MinimumSpanningForest.LinearTime
 
 open Cslib.WordRAM Cslib.DataStructure
 open Cslib.Algorithms.Lean.Kruskal Cslib.Algorithms.WordRAM.Kruskal
-open Cslib.Query.MinimumSpanningForest
 open Cslib.Algorithms.WordRAM.MinimumSpanningForest
 
 private theorem fits24_of_le {x : ℕ} (hx : x ≤ 1000000) : Fits 24 x :=
@@ -48,11 +46,6 @@ private theorem fits24_wordBound {n m : ℕ} (hn : n ≤ 5) (hm : m ≤ 10) :
   have hmul : 2 * m * max 1 (Nat.iterLog 3 n) ≤ 2 * 10 * 5 := by
     rw [Nat.mul_assoc]; omega
   exact fits24_of_le (by omega)
-
-private theorem optDepthMN_linear_k4_witness :
-    ∃ C : ℕ, optDepthMN 6 4 ≤ C * 6 := by
-  obtain ⟨C, hC⟩ := exists_optDepthMN_le_linear
-  exact ⟨C, hC 6 4⟩
 
 private def disconnMultiEs : List (WeightedEdge 4 ℕ) :=
   [⟨0, 0, 1⟩, ⟨0, 1, 8⟩, ⟨0, 1, 3⟩, ⟨2, 2, 2⟩]
