@@ -12,9 +12,10 @@ import CslibFrontier.Tactic.Fits
 import Mathlib.Tactic.FinCases
 
 /-!
-# Tests for Deterministic Linear-Time Word-RAM MSF/MST
+# Tests for Linear-Time Word-Sized Natural-Weight Word-RAM MSF/MST
 
-Exercises all four endpoints of
+Exercises the word-sized natural-weight Word-RAM endpoints (weighted edge inputs `WeightedEdge n ℕ`
+fitting `24`-bit words toward #8624, rather than an opaque-key comparison-only interface) of
 `CslibFrontier.Algorithms.WordRAM.MinimumSpanningForest.LinearTime`:
 
 1. `exists_optDepthMN_le_linear` instantiated on `(m, n) = (6, 4)`.
@@ -31,7 +32,7 @@ set_option linter.privateModule false
 
 namespace CslibFrontierTests.Algorithms.WordRAM.MinimumSpanningForest.LinearTime
 
-open Cslib.WordRAM Cslib.WordRAM.Realization Cslib.DataStructure Cslib.DataStructure.Memory
+open Cslib.WordRAM Cslib.DataStructure
 open Cslib.Algorithms.Lean.Kruskal Cslib.Algorithms.WordRAM.Kruskal
 open Cslib.Query.MinimumSpanningForest
 open Cslib.Algorithms.WordRAM.MinimumSpanningForest

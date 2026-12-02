@@ -13,11 +13,10 @@ import CslibFrontier.Algorithms.Lean.Query.MinimumSpanningForest.DecisionTree.Ba
 import CslibFrontier.Algorithms.Lean.Query.MinimumSpanningForest.Linear
 
 /-!
-# Deterministic Linear-Time Minimum Spanning Forest and Tree on the Word RAM
+# Linear-Time Word-Sized Natural-Weight Minimum Spanning Forest and Tree on the Word RAM
 
-End-to-end deterministic linear-time Word-RAM Minimum Spanning Forest (`O(m + n + 1)`) and
-connected Minimum Spanning Tree (`O(m + 1)`) composition (Theorem 1.1 and Corollary 4.2 of
-[KhannaPuttermanSong2026], #8624), combining:
+Unregistered word-sized natural-weight Word-RAM Minimum Spanning Forest (`O(m + n + 1)`) and
+connected Minimum Spanning Tree (`O(m + 1)`) composition toward #8624, combining:
 
 1. The linear comparison-tree complexity bound `T*(m, n) = O(m)` (Theorem 4.1 of
    [KhannaPuttermanSong2026]), lifted to canonical bitmask optimal depth `optDepthMN` via
@@ -29,24 +28,29 @@ connected Minimum Spanning Tree (`O(m + 1)`) composition (Theorem 1.1 and Coroll
 As in the OptimalMSF driver, the execution model is a single fixed, width-blind
 (`¬prog.ReadsWidth`), random-free (`prog.IsRandFree`) standard-basis Word-RAM program
 `prog : Program .standard r` under `ExecutesList`, taking `Kruskal.encode` input and emitting
-`Kruskal.encodeEdges msfEs` for word-representable natural weights (allowing ties) whenever `w`
-satisfies the logarithmic sufficient threshold `Fits w (optimalMSFWordBound n m)` and `Fits w` on
-edge weights (any larger word width `w` is allowed, with an additive `+ 1` for empty or small
-inputs; pointer-machine realization per Remark 2.7 remains separate).
+`Kruskal.encodeEdges msfEs` on `WeightedEdge n ℕ` with word-representable natural weights (allowing
+ties) whenever `w` satisfies `Fits w (optimalMSFWordBound n m)` and `Fits w` on edge weights (any
+larger word width `w` is allowed, with an additive `+ 1` for empty or small inputs). Because the
+endpoint operates on word-sized natural weights with `Fits w e.weight` rather than enforcing an
+opaque-key comparison-only interface, this realization does not yet discharge Theorem 1.1 or
+Corollary 4.2 of [KhannaPuttermanSong2026] (whose Section 1 distinguishes opaque real weights
+accessed only through pairwise comparisons from word-sized integer Word-RAM bounds); the
+comparison-only opaque-key objective and Remark 2.7's pointer-machine realization remain open in
+#8624.
 
 ## Main results
 
 * `Cslib.Algorithms.WordRAM.MinimumSpanningForest.exists_optDepthMN_le_linear`: uniform linear
   decision-tree depth bound `∃ C, ∀ m n, optDepthMN m n ≤ C * m`.
 * `Cslib.Algorithms.WordRAM.MinimumSpanningForest.linearMSF_wordRAM_spec`: general multigraph
-  deterministic Word-RAM MSF in `O(m + n + 1)` instructions (`IsMinSpanningForest`, Corollary 4.2
-  of [KhannaPuttermanSong2026]).
+  word-sized natural-weight Word-RAM MSF in `O(m + n + 1)` instructions (`IsMinSpanningForest`,
+  toward #8624).
 * `Cslib.Algorithms.WordRAM.MinimumSpanningForest.linearMSF_connected_multigraph_wordRAM_spec`:
-  connected multigraph deterministic Word-RAM MST in `O(m + 1)` instructions (`IsMinSpanningForest`
-  and `(toSimpleGraph msfEs).IsTree`, Theorem 1.1 and Corollary 4.2 of [KhannaPuttermanSong2026]).
+  connected multigraph word-sized natural-weight Word-RAM MST in `O(m + 1)` instructions
+  (`IsMinSpanningForest` and `(toSimpleGraph msfEs).IsTree`, toward #8624).
 * `Cslib.Algorithms.WordRAM.MinimumSpanningForest.linearMSF_simpleGraph_isMST_spec`: connected
-  simple-graph deterministic Word-RAM MST in `O(m + 1)` instructions (`IsMinSpanningForest` and
-  `SimpleGraph.IsMST`, Theorem 1.1 and Corollary 4.2 of [KhannaPuttermanSong2026]).
+  simple-graph word-sized natural-weight Word-RAM MST in `O(m + 1)` instructions
+  (`IsMinSpanningForest` and `SimpleGraph.IsMST`, toward #8624).
 
 ## References
 
@@ -61,7 +65,7 @@ public section
 
 namespace Cslib.Algorithms.WordRAM.MinimumSpanningForest
 
-open Cslib.WordRAM Cslib.WordRAM.Realization Cslib.DataStructure Cslib.DataStructure.Memory
+open Cslib.WordRAM
 open Cslib.Algorithms.Lean.Kruskal Cslib.Algorithms.WordRAM.Kruskal
 open Cslib.Query.MinimumSpanningForest
 
@@ -81,17 +85,20 @@ theorem exists_optDepthMN_le_linear :
   have hq := (hp (π : Fin _ → Fin _) π.injective).2
   simpa only [Finset.card_univ, Fintype.card_fin] using hq
 
-/-- **Deterministic `O(m + n + 1)` Word-RAM Minimum Spanning Forest** ([KhannaPuttermanSong2026],
-Corollary 4.2, §4 p. 25, #8624): there exists a fixed, width-blind (`¬prog.ReadsWidth`),
-random-free (`prog.IsRandFree`) standard-basis Word-RAM program `prog : Program .standard r` and a
-universal constant `C : ℕ` such that for every vertex count `n : ℕ`, every weighted undirected
-multigraph `es : List (WeightedEdge n ℕ)` (`m = es.length`), and every word width `w : ℕ`
-satisfying `Fits w (optimalMSFWordBound n m)` and `∀ e ∈ es, Fits w e.weight`, running `prog`
-from `State.init (Kruskal.encode es)` halts in `steps ≤ C * (m + n + 1)` instructions
-(`ExecutesList`), outputting `Kruskal.encodeEdges msfEs` for a minimum spanning forest `msfEs` of
-`es` (`IsMinSpanningForest es msfEs`). Logarithmic word width suffices for the workspace threshold
-`optimalMSFWordBound n m`, with the additional `Fits w` condition for natural edge weights
-(allowing ties), and any larger width `w` is allowed. -/
+/-- **Word-sized natural-weight `O(m + n + 1)` Word-RAM Minimum Spanning Forest** (combining
+`exists_optDepthMN_le_linear` from [KhannaPuttermanSong2026] Theorem 4.1 with
+`optimalMSF_wordRAM_spec` from [PettieRamachandran2002] Theorem 5.8, toward #8624): there exists
+a fixed, width-blind (`¬prog.ReadsWidth`), random-free (`prog.IsRandFree`) standard-basis Word-RAM
+program `prog : Program .standard r` and a universal constant `C : ℕ` such that for every vertex
+count `n : ℕ`, every weighted undirected multigraph `es : List (WeightedEdge n ℕ)`
+(`m = es.length`), and every word width `w : ℕ` satisfying `Fits w (optimalMSFWordBound n m)` and
+`∀ e ∈ es, Fits w e.weight`, running `prog` from `State.init (Kruskal.encode es)` halts in
+`steps ≤ C * (m + n + 1)` instructions (`ExecutesList`), outputting `Kruskal.encodeEdges msfEs`
+for a minimum spanning forest `msfEs` of `es` (`IsMinSpanningForest es msfEs`). Logarithmic word
+width suffices for the workspace threshold `optimalMSFWordBound n m`, with natural edge weights
+fitting a word (`Fits w e.weight`, allowing ties) rather than an opaque-key comparison-only
+interface; any larger width `w` is allowed, while comparison-only Theorem 1.1 / Corollary 4.2
+remains open in #8624. -/
 theorem linearMSF_wordRAM_spec :
     ∃ r C : ℕ, ∃ prog : Program .standard r, ¬prog.ReadsWidth ∧ prog.IsRandFree ∧
       ∀ (n : ℕ) (es : List (WeightedEdge n ℕ)) (w : ℕ),
@@ -117,12 +124,12 @@ theorem linearMSF_wordRAM_spec :
   rw [Nat.mul_assoc]
   exact Nat.mul_le_mul_left C₀ hlin
 
-/-- **Deterministic `O(m + 1)` Word-RAM Minimum Spanning Tree on connected multigraphs**
-([KhannaPuttermanSong2026], Theorem 1.1 §1 p. 1 and Corollary 4.2 §4 p. 25, #8624): for every
-weighted undirected multigraph `es : List (WeightedEdge n ℕ)` (`m = es.length`) whose induced
-simple graph `toSimpleGraph es` is connected, and every word width `w : ℕ` satisfying
-`Fits w (optimalMSFWordBound n m)` and `∀ e ∈ es, Fits w e.weight`, `prog` computes
-`Kruskal.encodeEdges msfEs` in `steps ≤ C * (m + 1)` instructions, certifying both
+/-- **Word-sized natural-weight `O(m + 1)` Word-RAM Minimum Spanning Tree on connected
+multigraphs** (word-sized natural-weight realization toward #8624, without an opaque-key
+comparison-only interface): for every weighted undirected multigraph `es : List (WeightedEdge n ℕ)`
+(`m = es.length`) whose induced simple graph `toSimpleGraph es` is connected, and every word width
+`w : ℕ` satisfying `Fits w (optimalMSFWordBound n m)` and `∀ e ∈ es, Fits w e.weight`, `prog`
+computes `Kruskal.encodeEdges msfEs` in `steps ≤ C * (m + 1)` instructions, certifying both
 `IsMinSpanningForest es msfEs` and `(toSimpleGraph msfEs).IsTree` (so `n ≤ m + 1` eliminates the
 `+ n` vertex overhead). -/
 theorem linearMSF_connected_multigraph_wordRAM_spec :
@@ -160,10 +167,11 @@ theorem linearMSF_connected_multigraph_wordRAM_spec :
     _ = (2 * C) * (es.length + 1) := by
       rw [← Nat.mul_assoc, Nat.mul_comm C 2]
 
-/-- **Deterministic `O(m + 1)` Word-RAM Minimum Spanning Tree on connected simple graphs**
-([KhannaPuttermanSong2026], Theorem 1.1 §1 p. 1 and Corollary 4.2 §4 p. 25, #8624): on connected
-`G : SimpleGraph (Fin n)` with `m = G.edgeFinset.card` edges and natural weights
-`wt : Sym2 (Fin n) → ℕ` (allowing ties), for every word width `w : ℕ` satisfying
+/-- **Word-sized natural-weight `O(m + 1)` Word-RAM Minimum Spanning Tree on connected simple
+graphs** (word-sized natural-weight realization combining `exists_optDepthMN_le_linear` with
+`optimalMSF_simpleGraph_isMST_spec` toward #8624, without an opaque-key comparison-only interface):
+on connected `G : SimpleGraph (Fin n)` with `m = G.edgeFinset.card` edges and word-representable
+natural weights `wt : Sym2 (Fin n) → ℕ` (allowing ties), for every word width `w : ℕ` satisfying
 `Fits w (optimalMSFWordBound n m)` (logarithmic sufficient width, with any larger width allowed)
 and `Fits w e.weight` on edges of `G`, the width-blind, random-free standard-basis program `prog`
 computes `Kruskal.encodeEdges msfEs` in `steps ≤ C * (m + 1)` instructions, certifying both
